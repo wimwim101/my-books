@@ -16,8 +16,112 @@ async function importFile(file){if(!file)return;if(file.type!=='application/pdf'
 async function openBook(id){currentBook=await getBook(id);pages=currentBook.pages;currentPage=Math.min(currentBook.lastPage||0,pages.length-1);$('libraryView').hidden=true;$('readerView').hidden=false;renderPage();window.scrollTo(0,0)}
 function renderPage(){if(!currentBook)return;const text=pages[currentPage]||'';$('bookText').textContent=text;$('readerBookTitle').textContent=currentBook.name;$('pageNumber').textContent=currentPage+1;$('pageCounter').textContent=`${currentPage+1} / ${pages.length}`;$('readerProgress').textContent=`${Math.round((currentPage+1)/pages.length*100)}% through this book`;$('prevPage').disabled=currentPage===0;$('nextPage').disabled=currentPage===pages.length-1;currentBook.lastPage=currentPage;currentBook.progress=Math.round((currentPage+1)/pages.length*100);saveBook(currentBook)}
 function movePage(delta){const next=currentPage+delta;if(next<0||next>=pages.length)return;currentPage=next;renderPage();$('readerPage').scrollTop=0}
-function stopSpeech(){speechSynthesis.cancel();utterance=null;$('listenBtn').textContent='▶ Listen'}
-function listen(){if(!('speechSynthesis'in window))return toast('Speech playback is not supported in this browser.');if(speechSynthesis.speaking){speechSynthesis.pause();$('listenBtn').textContent='▶ Resume';return}if(speechSynthesis.paused){speechSynthesis.resume();$('listenBtn').textContent='Ⅱ Pause';return}const text=pages.slice(currentPage).join('\n\n');utterance=new SpeechSynthesisUtterance(text);utterance.rate=Number($('speechRate').value);const voices=speechSynthesis.getVoices();const english=voices.filter(v=>v.lang.toLowerCase().startsWith('en'));const preferred=english.find(v=>/natural|enhanced|neural/i.test(v.name))||english.find(v=>/female|samantha|aria|jenny/i.test(v.name))||english[0];if(preferred)utterance.voice=preferred;utterance.onend=()=>{$('listenBtn').textContent='▶ Listen'};utterance.onerror=()=>{$('listenBtn').textContent='▶ Listen';toast('Voice playback stopped.')};speechSynthesis.speak(utterance);$('listenBtn').textContent='Ⅱ Pause'}
+
+function stopSpeech(){
+  speechRunId++;
+  speechSynthesis.cancel();
+  utterance=null;
+  speechChunks=[];
+  speechChunkIndex=0;
+  $('listenBtn').textContent='▶ Listen';
+}
+
+function makeSpeechChunks(text,max=850){
+  const words=text.replace(/\s+/g,' ').trim().split(' ');
+  const chunks=[];
+  let part='';
+  for(const word of words){
+    if(part && part.length+word.length+1>max){
+      chunks.push(part);
+      part=word;
+    }else{
+      part+=(part?' ':'')+word;
+    }
+  }
+  if(part)chunks.push(part);
+  return chunks;
+}
+
+function speakNextChunk(runId){
+  if(runId!==speechRunId)return;
+
+  if(speechChunkIndex>=speechChunks.length){
+    utterance=null;
+    $('listenBtn').textContent='▶ Listen';
+    toast('Finished reading this book ♡');
+    return;
+  }
+
+  const u=new SpeechSynthesisUtterance(
+    speechChunks[speechChunkIndex]
+  );
+
+  utterance=u;
+  u.rate=Number($('speechRate').value);
+  u.lang=navigator.language||'en-US';
+
+  const voices=speechSynthesis.getVoices();
+  const english=voices.filter(v=>
+    v.lang&&v.lang.toLowerCase().startsWith('en')
+  );
+
+  const preferred=english.find(v=>
+    /natural|enhanced|neural/i.test(v.name)
+  )||english.find(v=>
+    /female|samantha|aria|jenny/i.test(v.name)
+  )||english[0];
+
+  if(preferred){
+    u.voice=preferred;
+    u.lang=preferred.lang;
+  }
+
+  u.onend=()=>{
+    if(runId!==speechRunId)return;
+    speechChunkIndex++;
+    speakNextChunk(runId);
+  };
+
+  u.onerror=e=>{
+    if(runId!==speechRunId)return;
+    if(e.error==='canceled'||e.error==='interrupted')return;
+    stopSpeech();
+    toast('Voice playback failed. Check your phone TTS settings.');
+  };
+
+  speechSynthesis.speak(u);
+}
+
+function listen(){
+  if(!('speechSynthesis' in window) ||
+     typeof SpeechSynthesisUtterance==='undefined'){
+    return toast('Voice playback is not supported.');
+  }
+
+  if(speechSynthesis.paused){
+    speechSynthesis.resume();
+    $('listenBtn').textContent='Ⅱ Pause';
+    return;
+  }
+
+  if(speechSynthesis.speaking){
+    speechSynthesis.pause();
+    $('listenBtn').textContent='▶ Resume';
+    return;
+  }
+
+  const text=pages.slice(currentPage).join('\n\n').trim();
+
+  if(!text)return toast('There is no text to read.');
+
+  speechSynthesis.cancel();
+  speechChunks=makeSpeechChunks(text);
+  speechChunkIndex=0;
+
+  const runId=++speechRunId;
+  $('listenBtn').textContent='Ⅱ Pause';
+  speakNextChunk(runId);
+}
 $('importBtn').onclick=()=>$('fileInput').click();$('emptyImport').onclick=()=>$('fileInput').click();$('fileInput').onchange=e=>{importFile(e.target.files[0]);e.target.value=''};$('backBtn').onclick=()=>{stopSpeech();$('readerView').hidden=true;$('libraryView').hidden=false;renderLibrary()};$('prevPage').onclick=()=>movePage(-1);$('nextPage').onclick=()=>movePage(1);$('listenBtn').onclick=listen;$('stopListen').onclick=stopSpeech;$('settingsBtn').onclick=()=>$('settingsDialog').showModal();$('fontSize').oninput=e=>{document.documentElement.style.setProperty('--reader-font',e.target.value+'px');$('bookText').style.fontSize=e.target.value+'px';$('fontOut').value=e.target.value+'px'};$('lineSpacing').oninput=e=>{$('bookText').style.lineHeight=(e.target.value/10);$('lineOut').value=(e.target.value/10).toFixed(1)};$('fontFace').onchange=e=>$('bookText').style.fontFamily=e.target.value;$('pageTone').onchange=e=>{document.body.classList.remove('tone-white','tone-night');if(e.target.value!=='cream')document.body.classList.add('tone-'+e.target.value)};
 let touchX=0;$('readerPage').addEventListener('touchstart',e=>touchX=e.changedTouches[0].screenX,{passive:true});$('readerPage').addEventListener('touchend',e=>{const dx=e.changedTouches[0].screenX-touchX;if(Math.abs(dx)>65)movePage(dx<0?1:-1)},{passive:true});document.addEventListener('keydown',e=>{if($('readerView').hidden)return;if(e.key==='ArrowRight')movePage(1);if(e.key==='ArrowLeft')movePage(-1)});
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
