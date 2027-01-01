@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7dce6">
+<meta name="description" content="My Books — your personal PDF-to-book reader">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
+<title>My Books</title>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-icon">♡</span><div><strong>my books</strong><small>your little reading nook</small></div></div>
+  <button id="importBtn" class="primary">＋ Add a book</button>
+  <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
+</header>
+<main id="libraryView" class="screen">
+  <section class="welcome">
+    <p class="eyebrow">A QUIETER KIND OF SCREEN TIME</p>
+    <h1>Your library,<br><em>your pace.</em></h1>
+    <p>Turn PDFs into comfortable, adjustable books.</p>
+  </section>
+  <section class="library-head"><div><h2>My library</h2><p id="bookCount">Your next chapter is waiting.</p></div><span class="shelf-mark">✿</span></section>
+  <div id="bookGrid" class="book-grid"></div>
+  <div id="emptyState" class="empty"><div class="empty-art">📖</div><h3>Your shelf is waiting</h3><p>Add a PDF to start reading. Text PDFs reflow like an eBook; scanned pages can be OCR'd.</p><button class="primary" id="emptyImport">Choose a PDF</button></div>
+  <footer>Books stay on this device unless you choose an online voice service.</footer>
+</main>
+<main id="readerView" class="reader screen" hidden>
+  <nav class="reader-top">
+    <button id="backBtn" class="icon-btn" aria-label="Back to library">‹</button>
+    <div class="reader-title"><strong id="readerBookTitle">Book</strong><small id="readerProgress">Reading</small></div>
+    <button id="settingsBtn" class="icon-btn" aria-label="Reading settings">Aa</button>
+  </nav>
+  <div id="readerPage" class="reading-page" tabindex="0">
+    <div class="page-kicker">MY BOOKS  ·  YOUR READING SPACE</div>
+    <article id="bookText" class="book-text"></article>
+    <div class="page-number" id="pageNumber">1</div>
+  </div>
+  <div class="page-controls">
+    <button id="prevPage" class="soft-btn">‹ Previous</button>
+    <span id="pageCounter">1 / 1</span>
+    <button id="nextPage" class="soft-btn">Next ›</button>
+  </div>
+  <div class="listen-bar">
+    <button id="listenBtn" class="primary">▶ Listen</button>
+    <button id="stopListen" class="soft-btn">Stop</button>
+    <label class="speed-label">Speed <select id="speechRate"><option value=".8">0.8×</option><option value="1" selected>1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option><option value="1.5">1.5×</option></select></label>
+  </div>
+</main>
+<dialog id="settingsDialog">
+  <form method="dialog" class="settings">
+    <div class="dialog-head"><h2>Reading comfort</h2><button class="icon-btn" value="cancel">×</button></div>
+    <label>Text size <output id="fontOut">19px</output><input id="fontSize" type="range" min="15" max="30" value="19"></label>
+    <label>Line spacing <output id="lineOut">1.75</output><input id="lineSpacing" type="range" min="14" max="22" value="17"></label>
+    <label>Typeface<select id="fontFace"><option value="Georgia,serif">Classic serif</option><option value="Arial,sans-serif">Simple sans</option><option value="'Palatino Linotype',serif">Bookish</option></select></label>
+    <label>Page tone<select id="pageTone"><option value="cream">Warm paper</option><option value="white">Clean white</option><option value="night">Night reading</option></select></label>
+    <button class="primary full" value="done">Done</button>
+  </form>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs" type="module"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
